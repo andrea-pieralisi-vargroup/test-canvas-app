@@ -1,0 +1,4 @@
+<aura:component implements="flexipage:availableForAllPageTypes" access="global"
+                description="Shows the Canvas POC app on a Lightning page">
+    <force:canvasApp developerName="canvas_test" width="100%" height="650px" />
+</aura:component>

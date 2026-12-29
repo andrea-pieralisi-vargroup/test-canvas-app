@@ -45,6 +45,26 @@ Salesforce's setup form also asks for an OAuth callback URL and scope. Follow th
 
 The consumer secret is available in the External Client App's consumer details after creation. Store it in Render's environment settings, not in this repository. An incorrect secret produces HTTP 401 on the Canvas POST.
 
+## Lightning page in UnizonD
+
+The `force-app` directory contains a Lightning App Page and tab named **Canvas Integration POC**. Its Aura host uses Salesforce's `<force:canvasApp>` component to display the External Client App with developer name `canvas_test`.
+
+Deploy the page to the `UnizonD` org with:
+
+```bash
+sf project deploy start --source-dir force-app --target-org UnizonD
+```
+
+Open the page at `https://unizon-d-dev-ed.develop.my.salesforce.com/lightning/n/Canvas_Integration_POC`. If the Canvas app does not load, check that the External Client App allows the **Lightning Component** location, the test user has access to it, and its Canvas App URL points to the Render service.
+
+The `Canvas_Integration_POC_Access` permission set makes the tab visible. Assign it to a test user with `sf org assign permset --name Canvas_Integration_POC_Access --target-org UnizonD --on-behalf-of USERNAME`. In `UnizonD`, it is assigned to the current administrator. If Salesforce still reports that the page does not exist, open **Setup → Lightning App Builder → Canvas Integration POC → Edit → Activation** and activate the App Page for the desired users and Lightning app.
+
+## Canvas event demo
+
+Open the **Canvas Event Demo** tab at `https://unizon-d-dev-ed.develop.my.salesforce.com/lightning/n/Canvas_Event_Demo`. The Visualforce page embeds the same external app and subscribes to the `canvaspoc.buttonClicked` Canvas event. Click **Publish Canvas event** inside the embedded app. The status panel above it should show the event count and payload (message and timestamp).
+
+The button appears only when Salesforce launches the app from Visualforce. The original Lightning page continues to show the signed-request user details. The event goes from the external app's Canvas JavaScript SDK to the Visualforce page's Canvas controller SDK; it does not require an additional HTTP endpoint. The External Client App must allow the **Visualforce** Canvas location, and the user needs the `Canvas_Integration_POC_Access` permission set for the page and tab.
+
 Render Free Web Services sleep after 15 minutes without traffic and can take about a minute to wake. If the Previewer times out on the first attempt, open `/healthz` to wake the service and retry.
 
 ## References

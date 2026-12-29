@@ -41,6 +41,30 @@ test('valid Salesforce signed request displays escaped user context', async () =
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
+test('Visualforce launch includes the Canvas event publisher without exposing refresh token', async () => {
+  const response = await postSigned(sign({
+    context: {
+      user: { fullName: 'Ada' },
+      environment: { displayLocation: 'Visualforce' }
+    },
+    client: {
+      oauthToken: 'short-lived-test-token',
+      refreshToken: 'never-render-this-token',
+      targetOrigin: 'https://example.com/</script>',
+      instanceId: 'canvas-instance',
+      instanceUrl: 'https://example.my.salesforce.com'
+    }
+  }));
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Publish Canvas event/);
+  assert.match(html, /Sfdc\.canvas\.client\.publish/);
+  assert.match(html, /canvaspoc\.buttonClicked/);
+  assert.doesNotMatch(html, /never-render-this-token/);
+  assert.doesNotMatch(html, /<\/script><script>/);
+  assert.match(html, /\\u003c\/script>/);
+});
+
 test('wrong signature is rejected without displaying user data', async () => {
   const response = await postSigned(sign({ context: { user: { fullName: 'Mallory' } } }, 'wrong-secret'));
   assert.equal(response.status, 401);

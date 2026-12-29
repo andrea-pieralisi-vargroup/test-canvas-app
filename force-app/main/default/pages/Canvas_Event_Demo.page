@@ -1,0 +1,35 @@
+<apex:page docType="html-5.0" showHeader="false" sidebar="false" cache="false">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; color: #17233c; }
+        .status { padding: 16px; margin-bottom: 20px; border: 1px solid #dce5f2;
+            border-radius: 8px; background: #f3f6fb; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+    <script src="https://unizon-d-dev-ed.develop.my.salesforce.com/canvas/sdk/js/68.0/controller.js"></script>
+    <h1>Canvas event demo</h1>
+    <p>The external app publishes an event when you click its button. This Visualforce page subscribes to it.</p>
+    <div class="status">
+        <strong id="event-status">Waiting for canvaspoc.buttonClicked...</strong>
+        <pre id="event-payload"></pre>
+    </div>
+    <apex:canvasApp developerName="canvas_test" canvasId="canvasEventDemo" width="100%" height="550px" />
+    <script>
+        (function () {
+            var status = document.getElementById('event-status');
+            var details = document.getElementById('event-payload');
+            var count = 0;
+            if (!window.Sfdc || !Sfdc.canvas || !Sfdc.canvas.controller) {
+                status.textContent = 'Canvas controller SDK is unavailable.';
+                return;
+            }
+            Sfdc.canvas.controller.subscribe({
+                name: 'canvaspoc.buttonClicked',
+                onData: function (event) {
+                    count += 1;
+                    status.textContent = 'Received ' + count + ' Canvas event(s).';
+                    details.textContent = JSON.stringify(event, null, 2);
+                }
+            });
+        }());
+    </script>
+</apex:page>

@@ -3,12 +3,14 @@ import { verifySignedRequest } from './canvas.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
+/** Escapes text before inserting it into HTML. */
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
 }
 
+/** Wraps content in the app's HTML page layout. */
 function page(title, content) {
   return `<!doctype html>
 <html lang="en">
@@ -23,6 +25,9 @@ function page(title, content) {
       border: 1px solid #dce5f2; border-radius: 14px; box-shadow: 0 8px 24px #17233c0d; }
     h1 { margin-top: 0; font-size: 1.7rem; }
     p { line-height: 1.5; }
+    button { padding: .65rem 1rem; border: 0; border-radius: 6px; background: #1663c7;
+      color: white; font: inherit; cursor: pointer; }
+    button:hover { background: #104f9f; }
     .label { color: #53647d; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
     .value { font-size: 1.1rem; font-weight: 600; }
   </style>
@@ -31,6 +36,7 @@ function page(title, content) {
 </html>`;
 }
 
+/** Sends an HTTP response with basic security headers. */
 function send(res, status, body, contentType = 'text/html; charset=utf-8') {
   res.writeHead(status, {
     'Content-Type': contentType,
@@ -41,6 +47,7 @@ function send(res, status, body, contentType = 'text/html; charset=utf-8') {
   res.end(body);
 }
 
+/** Reads exactly one signed_request field from a size-limited form POST. */
 async function readForm(req) {
   const contentType = req.headers['content-type']?.split(';', 1)[0].trim().toLowerCase();
   if (contentType !== 'application/x-www-form-urlencoded') {
@@ -60,6 +67,48 @@ async function readForm(req) {
   return values.length === 1 ? { signedRequest: values[0] } : { error: 400 };
 }
 
+/** Adds a Canvas event publisher when the app is hosted by Visualforce. */
+function eventDemo(canvas) {
+  if (canvas.context.environment?.displayLocation !== 'Visualforce' || !canvas.client) return '';
+
+  // The Canvas SDK needs this client context. Never expose the refresh token.
+  const client = {
+    oauthToken: canvas.client.oauthToken,
+    targetOrigin: canvas.client.targetOrigin,
+    instanceId: canvas.client.instanceId,
+    instanceUrl: canvas.client.instanceUrl
+  };
+  const clientJson = JSON.stringify(client).replace(/</g, '\\u003c');
+
+  return `<section aria-labelledby="event-heading">
+    <h2 id="event-heading">Canvas event demo</h2>
+    <p>Click to publish <code>canvaspoc.buttonClicked</code> to the Visualforce page.</p>
+    <button id="publish-canvas-event" type="button">Publish Canvas event</button>
+    <p id="publish-status" role="status">No event published yet.</p>
+  </section>
+  <script id="canvas-client" type="application/json">${clientJson}</script>
+  <script src="https://unizon-d-dev-ed.develop.my.salesforce.com/canvas/sdk/js/68.0/canvas-all.js"></script>
+  <script>
+    (function () {
+      var button = document.getElementById('publish-canvas-event');
+      var status = document.getElementById('publish-status');
+      button.addEventListener('click', function () {
+        if (!window.Sfdc || !Sfdc.canvas || !Sfdc.canvas.client) {
+          status.textContent = 'Canvas SDK is unavailable.';
+          return;
+        }
+        var client = JSON.parse(document.getElementById('canvas-client').textContent);
+        Sfdc.canvas.client.publish(client, {
+          name: 'canvaspoc.buttonClicked',
+          payload: { message: 'Hello from the external app', at: new Date().toISOString() }
+        });
+        status.textContent = 'Event published. See the Visualforce page above.';
+      });
+    }());
+  </script>`;
+}
+
+/** Creates the HTTP server for health checks and Salesforce Canvas requests. */
 export function createApp(consumerSecret) {
   if (!consumerSecret) throw new Error('CANVAS_CONSUMER_SECRET must be set');
 
@@ -117,7 +166,7 @@ export function createApp(consumerSecret) {
         ? `<p class="label">Organization</p><p class="value">${escapeHtml(orgName)}</p>`
         : '';
       send(res, 200, page('Salesforce Canvas POC',
-        `<h1>Hello, ${fullName}!</h1><p>The Salesforce Canvas signed request was verified.</p>${orgBlock}`));
+        `<h1>Hello, ${fullName}!</h1><p>The Salesforce Canvas signed request was verified.</p>${orgBlock}${eventDemo(canvas)}`));
     } catch {
       send(res, 401, 'Invalid Canvas signed request', 'text/plain; charset=utf-8');
     }
