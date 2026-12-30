@@ -82,3 +82,55 @@ test('health endpoint responds without a signed request', async () => {
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'ok');
 });
+
+test('Lightning Out redirects through OAuth and renders only a one-time frontdoor URL', async () => {
+  const calls = [];
+  const lightning = createApp(secret, {
+    lightningOutConfig: {
+      salesforceBaseUrl: 'https://example.my.salesforce.com',
+      publicBaseUrl: 'https://external.example.com',
+      clientId: 'test-client-id', clientSecret: 'test-client-secret',
+      appId: '1Us000000000001AAA'
+    },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith('/token')) return Response.json({ access_token: 'private-access-token' });
+      return Response.json({ frontdoor_uri: 'https://example.my.salesforce.com/secur/frontdoor.jsp?otp=one-time-code' });
+    }
+  });
+  await new Promise((resolve) => lightning.listen(0, '127.0.0.1', resolve));
+  try {
+    const local = `http://127.0.0.1:${lightning.address().port}`;
+    const start = await fetch(`${local}/lightning-out`, { redirect: 'manual' });
+    assert.equal(start.status, 302);
+    const authorization = new URL(start.headers.get('location'));
+    assert.equal(authorization.pathname, '/services/oauth2/authorize');
+    assert.equal(authorization.searchParams.get('scope'), 'web');
+    assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
+    assert.equal(authorization.searchParams.get('redirect_uri'), 'https://external.example.com/lightning-out/callback');
+    const state = authorization.searchParams.get('state');
+    const badState = await fetch(`${local}/lightning-out/callback?state=wrong&code=test`);
+    assert.equal(badState.status, 400);
+
+    const callback = await fetch(`${local}/lightning-out/callback?state=${encodeURIComponent(state)}&code=test-code`);
+    const page = await callback.text();
+    assert.equal(callback.status, 200);
+    assert.match(page, /<lightning-out-application/);
+    assert.match(page, /<c-canvas-poc-lightning-out>/);
+    assert.match(page, /frontdoor-url="https:\/\/example\.my\.salesforce\.com\/secur\/frontdoor\.jsp\?otp=one-time-code"/);
+    assert.doesNotMatch(page, /private-access-token|test-client-secret/);
+    assert.equal(calls.length, 2);
+    assert.equal(new URLSearchParams(calls[0].options.body).get('code'), 'test-code');
+    assert.ok(new URLSearchParams(calls[0].options.body).get('code_verifier'));
+    assert.equal(new URLSearchParams(calls[1].options.body).get('access_token'), 'private-access-token');
+    assert.equal((await fetch(`${local}/lightning-out/callback?state=${encodeURIComponent(state)}&code=test-code`)).status, 400);
+  } finally {
+    await new Promise((resolve) => lightning.close(resolve));
+  }
+});
+
+test('Lightning Out reports missing setup without starting OAuth', async () => {
+  const response = await fetch(`${baseUrl}/lightning-out`);
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /LIGHTNING_OUT_APP_ID/);
+});

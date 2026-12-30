@@ -67,6 +67,30 @@ The button appears only when Salesforce launches the app from Visualforce. The o
 
 Render Free Web Services sleep after 15 minutes without traffic and can take about a minute to wake. If the Previewer times out on the first attempt, open `/healthz` to wake the service and retry.
 
+## Lightning Out 2.0: Salesforce inside the Render app
+
+This is the reverse direction from Canvas. Open `https://test-canvas-app.onrender.com/lightning-out` in a top-level browser tab. The Node server starts an OAuth 2.0 authorization-code flow with PKCE, exchanges the code on the server, and asks Salesforce's Lightning Out UI Bridge for a one-time frontdoor URL. The page then embeds the `c/canvasPocLightningOut` LWC, which displays the current Salesforce user's name. The OAuth access token and client secret stay on the Node server.
+
+The following metadata has been deployed to **UnizonD**: the `canvasPocLightningOut` LWC, enabled Lightning Out app `CanvasPocLightningOut` (ID `1UsQy0000000OTlKAM`), and dedicated External Client App `CanvasPocLightningOutOAuth` with the `web` scope and callback `https://test-canvas-app.onrender.com/lightning-out/callback`. The Render origin is also listed as a trusted Lightning Out iframe domain.
+
+Set these Render **Web Service → Environment** values, then deploy the updated Git commit:
+
+| Variable | Value |
+| --- | --- |
+| `SALESFORCE_BASE_URL` | `https://unizon-d-dev-ed.develop.my.salesforce.com` |
+| `PUBLIC_BASE_URL` | `https://test-canvas-app.onrender.com` |
+| `LIGHTNING_OUT_APP_ID` | `1UsQy0000000OTlKAM` |
+| `LIGHTNING_OUT_CLIENT_ID` | Consumer key of `CanvasPocLightningOutOAuth` from Salesforce App Manager |
+| `LIGHTNING_OUT_CLIENT_SECRET` | Consumer secret of `CanvasPocLightningOutOAuth` from Salesforce App Manager |
+
+Keep the existing `CANVAS_CONSUMER_SECRET` variable. The two apps have different credentials. Do not put either consumer secret in Git or in browser code. The callback URL in Salesforce must match the value above exactly.
+
+Salesforce also requires **Setup → My Domain → Routing and Policies → Require first-party use of Salesforce cookies** to be deselected for cross-domain Lightning Out sessions. This org-wide change is still pending. If you choose to enable it, check your organization's session policy first. Browsers must also allow Salesforce third-party session cookies. Because this POC stores OAuth state only in server memory and does not create its own user session, reloading the Lightning Out page starts a new OAuth flow; a Render restart during login expires that attempt.
+
+For local development, the OAuth callback still needs a public HTTPS origin registered in the External Client App. Set `PUBLIC_BASE_URL` to that origin and add it as a Lightning Out host and trusted iframe domain. The local `/lightning-out` route shows any missing environment-variable names without disclosing secrets.
+
+See Salesforce's [Lightning Out 2.0 authentication guide](https://help.salesforce.com/s/articleView?id=platform.lightning_out_auth.htm&language=en_US&type=5), [app setup guide](https://help.salesforce.com/s/articleView?id=platform.lightning_out_build.htm&language=en_US&type=5), and [host preparation guide](https://help.salesforce.com/s/articleView?id=platform.lightning_out_prepare.htm&language=en_US&type=5).
+
 ## References
 
 - [Salesforce: Use an External Client App](https://developer.salesforce.com/docs/platform/canvas-framework/guide/quick-start-create-canvas-app-eca.html)

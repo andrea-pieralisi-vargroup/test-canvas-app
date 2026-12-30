@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { verifySignedRequest } from './canvas.js';
+import { createLightningOut } from './lightning-out.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -109,8 +110,10 @@ function eventDemo(canvas) {
 }
 
 /** Creates the HTTP server for health checks and Salesforce Canvas requests. */
-export function createApp(consumerSecret) {
+export function createApp(consumerSecret, options = {}) {
   if (!consumerSecret) throw new Error('CANVAS_CONSUMER_SECRET must be set');
+
+  const lightningOut = createLightningOut(options.lightningOutConfig || {}, options.fetchImpl);
 
   return createServer(async (req, res) => {
     let requestUrl;
@@ -127,6 +130,11 @@ export function createApp(consumerSecret) {
       return;
     }
 
+    if ((path === '/lightning-out' || path === '/lightning-out/callback') && req.method === 'GET') {
+      await lightningOut(requestUrl, res, send);
+      return;
+    }
+
     if (path !== '/') {
       send(res, 404, 'Not found', 'text/plain; charset=utf-8');
       return;
@@ -136,7 +144,7 @@ export function createApp(consumerSecret) {
       const message = requestUrl.searchParams.has('_sfdc_canvas_authvalue')
         ? 'This POC uses admin-approved users. Ask your Salesforce administrator to grant access to the Canvas app.'
         : 'This app is ready. Open it from Salesforce Canvas to see your user information.';
-      send(res, 200, page('Salesforce Canvas POC', `<h1>Salesforce Canvas POC</h1><p>${message}</p>`));
+      send(res, 200, page('Salesforce Canvas POC', `<h1>Salesforce Canvas POC</h1><p>${message}</p><p><a href="/lightning-out">Open the Lightning Out 2.0 demo</a></p>`));
       return;
     }
 

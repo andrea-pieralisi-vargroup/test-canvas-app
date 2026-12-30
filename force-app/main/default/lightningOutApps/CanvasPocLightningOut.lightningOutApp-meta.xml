@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningOutApp xmlns="http://soap.sforce.com/2006/04/metadata">
+    <applicationName>CanvasPocLightningOut</applicationName>
+    <isEnabled>true</isEnabled>
+    <runtime>LWR_CORE</runtime>
+    <components>
+        <component>
+            <componentName>c/canvasPocLightningOut</componentName>
+        </component>
+    </components>
+    <allowedDomains>
+        <domain>
+            <hostDomain>https://test-canvas-app.onrender.com</hostDomain>
+        </domain>
+    </allowedDomains>
+</LightningOutApp>

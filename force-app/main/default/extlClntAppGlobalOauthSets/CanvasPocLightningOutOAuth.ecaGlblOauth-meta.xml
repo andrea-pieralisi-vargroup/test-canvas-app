@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExtlClntAppGlobalOauthSettings xmlns="http://soap.sforce.com/2006/04/metadata">
+    <callbackUrl>https://test-canvas-app.onrender.com/lightning-out/callback</callbackUrl>
+    <externalClientApplication>CanvasPocLightningOutOAuth</externalClientApplication>
+    <isConsumerSecretOptional>false</isConsumerSecretOptional>
+    <label>CanvasPocLightningOutOAuth Global OAuth</label>
+</ExtlClntAppGlobalOauthSettings>
